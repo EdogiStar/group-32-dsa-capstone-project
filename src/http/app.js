@@ -2,6 +2,11 @@ import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Router } from './router.js';
+import { createMemoryRepository } from '../repositories/memory.js';
+import { createEventService } from '../services/eventService.js';
+import { createBookingService } from '../services/bookingService.js';
+import { createMockPaymentGateway } from '../lib/mockPaymentGateway.js';
+import { DomainError } from '../domain/errors.js';
 
 const MIME_TYPES = {
   '.css': 'text/css; charset=utf-8',
@@ -18,6 +23,14 @@ function sendJson(response, status, body) {
 
 function sendError(response, status, code, message) {
   sendJson(response, status, { error: { code, message } });
+}
+
+const STATUS_BY_ERROR = { VALIDATION: 400, BAD_JSON: 400, UNAUTHORIZED: 401, FORBIDDEN: 403, NOT_FOUND: 404, PAYMENT_DECLINED: 402, SOLD_OUT: 409, INVALID_STATE: 409, INVALID_TRANSITION: 409 };
+
+function requireUser(request) {
+  const userId = request.headers['x-user-id'];
+  if (!userId) throw new DomainError('UNAUTHORIZED', 'x-user-id is required');
+  return userId;
 }
 
 async function readJson(request) {
@@ -42,9 +55,23 @@ function safePublicPath(publicDir, pathname) {
   return resolved;
 }
 
-export function createApp({ publicDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../public') } = {}) {
+export function createApp({ publicDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../public'), repository = createMemoryRepository(), paymentGateway = createMockPaymentGateway() } = {}) {
   const router = new Router();
+  const events = createEventService(repository);
+  const bookings = createBookingService(repository, paymentGateway);
   router.get('/health', (_request, response) => sendJson(response, 200, { status: 'ok' }));
+  router.post('/api/events', async (request, response) => { requireUser(request); sendJson(response, 201, await events.createEvent(request.body ?? {})); });
+  router.post('/api/events/:id/tiers', async (request, response) => { requireUser(request); sendJson(response, 201, await events.addTier(request.params.id, request.body ?? {})); });
+  router.post('/api/events/:id/publish', async (request, response) => { requireUser(request); sendJson(response, 200, await events.publish(request.params.id)); });
+  router.get('/api/events', async (request, response) => {
+    const query = new URL(request.url, 'http://localhost').searchParams;
+    const criteria = Object.fromEntries(['q', 'city', 'from', 'to', 'maxPriceCents'].map((key) => [key, query.get(key) ?? undefined]));
+    criteria.onlyAvailable = query.get('onlyAvailable') === 'true';
+    sendJson(response, 200, await events.search(criteria, query.get('sortBy') ?? query.get('sort') ?? 'date'));
+  });
+  router.post('/api/bookings', async (request, response) => sendJson(response, 201, await bookings.book(request.headers['x-user-id'], request.body ?? {})));
+  router.post('/api/bookings/:reference/pay', async (request, response) => sendJson(response, 200, await bookings.pay(request.headers['x-user-id'], request.params.reference, request.body ?? {})));
+  router.post('/api/bookings/:reference/cancel', async (request, response) => sendJson(response, 200, await bookings.cancel(request.headers['x-user-id'], request.params.reference)));
 
   return async function app(request, response) {
     try {
@@ -76,11 +103,9 @@ export function createApp({ publicDir = path.resolve(path.dirname(fileURLToPath(
         response.destroy();
         return;
       }
-      if (error.code === 'BAD_JSON') {
-        sendError(response, 400, error.code, error.message);
-        return;
-      }
-      sendError(response, 500, 'INTERNAL_ERROR', 'Internal server error');
+      if (error instanceof DomainError || error.code === 'BAD_JSON') {
+        sendError(response, STATUS_BY_ERROR[error.code] ?? 400, error.code, error.message);
+      } else sendError(response, 500, 'INTERNAL_ERROR', 'Internal server error');
     }
   };
 }
