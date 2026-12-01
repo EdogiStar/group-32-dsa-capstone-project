@@ -26,7 +26,6 @@ We are building Build 3 of the Event Ticketing capstone, in plain JavaScript
 (ES modules, Node 22.13 or newer, no outside packages). Read README.md,
 docs/user-stories.md, docs/build-3.md and everything in src/domain/ before you
 write anything. Do not change what already works.
-
 1. docs/architecture.md with three Mermaid diagrams: the layers (routes call
    services, services call rules and repositories, nothing calls upwards), the
    data model (events, ticket tiers, bookings, users) and the booking life
