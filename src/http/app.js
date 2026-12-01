@@ -83,7 +83,6 @@ export function createApp({ publicDir = path.resolve(path.dirname(fileURLToPath(
         sendError(response, 404, 'NOT_FOUND', 'Route not found');
         return;
       }
-
       const filePath = safePublicPath(path.resolve(publicDir), decodeURIComponent(pathname));
       if (!filePath) {
         sendError(response, 404, 'NOT_FOUND', 'File not found');
