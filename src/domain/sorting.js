@@ -7,12 +7,13 @@ export function mergeSort(items, compare) {
   const left = mergeSort(items.slice(0, middle), compare);
   const right = mergeSort(items.slice(middle), compare);
   const result = [];
-  let leftIndex = 0;
-  let rightIndex = 0;
-
-  while (leftIndex < left.length && rightIndex < right.length) {
-    if (compare(left[leftIndex], right[rightIndex]) <= 0) result.push(left[leftIndex++]);
-    else result.push(right[rightIndex++]);
+  let i = 0; let j = 0;
+  while (i < left.length && j < right.length) {
+    // Taking the left item on equality is what makes this stable.
+    if (compare(left[i], right[j]) <= 0) result.push(left[i++]);
+    else result.push(right[j++]);
   }
-  return result.concat(left.slice(leftIndex), right.slice(rightIndex));
+  while (i < left.length) result.push(left[i++]);
+  while (j < right.length) result.push(right[j++]);
+  return result;
 }
