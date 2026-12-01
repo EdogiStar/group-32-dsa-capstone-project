@@ -2,11 +2,12 @@ import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Router } from './router.js';
-import { createMemoryRepository } from '../repositories/memory.js';
+import { createSqliteRepository } from '../repositories/sqlite.js';
 import { createEventService } from '../services/eventService.js';
 import { createBookingService } from '../services/bookingService.js';
 import { createMockPaymentGateway } from '../lib/mockPaymentGateway.js';
 import { DomainError } from '../domain/errors.js';
+import { config } from '../config.js';
 
 const MIME_TYPES = {
   '.css': 'text/css; charset=utf-8',
@@ -55,7 +56,7 @@ function safePublicPath(publicDir, pathname) {
   return resolved;
 }
 
-export function createApp({ publicDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../public'), repository = createMemoryRepository(), paymentGateway = createMockPaymentGateway() } = {}) {
+export function createApp({ publicDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../public'), repository = createSqliteRepository(config.databasePath), paymentGateway = createMockPaymentGateway() } = {}) {
   const router = new Router();
   const events = createEventService(repository);
   const bookings = createBookingService(repository, paymentGateway);
