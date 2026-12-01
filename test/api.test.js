@@ -36,6 +36,7 @@ test('Build 4 API supports create, publish, search, book, pay and cancel', async
   assert.equal((await call(port, 'POST', `/api/bookings/${booking.body.reference}/pay`, {}, { 'x-user-id': 'other' })).status, 403);
 });
 
+
 test('declined payment leaves the booking pending and cancel releases seats', async (t) => {
   const server = buildServer();
   await new Promise((resolve) => server.listen(0, resolve));
