@@ -19,7 +19,10 @@ export function createBookingService(repository, paymentGateway) {
       if (!booking) throw new DomainError('NOT_FOUND', 'Booking not found');
       if (booking.userId !== userId) throw new DomainError('FORBIDDEN', 'Only the booking owner can pay');
       assertTransition(booking.status, 'paid');
-      const result = await paymentGateway.charge({ shouldDecline: input.decline === true, amountCents: booking.amountCents });
+      if (input.cardNumber !== undefined && !isValidCardNumber(input.cardNumber)) {
+        throw new DomainError('VALIDATION', 'Enter a valid card number');
+      }
+      const result = await paymentGateway.charge({ cardNumber: input.cardNumber, shouldDecline: input.decline === true, amountCents: booking.amountCents });
       if (!result.success) throw new DomainError('PAYMENT_DECLINED', 'Payment was declined');
       return repository.updateBooking(reference, { status: 'paid', paidAt: new Date().toISOString() });
     },
@@ -33,4 +36,18 @@ export function createBookingService(repository, paymentGateway) {
       return repository.updateBooking(reference, { status: 'cancelled', cancelledAt: new Date().toISOString() });
     },
   };
+}
+
+function isValidCardNumber(value) {
+  const cardNumber = String(value ?? '').replace(/[\s-]/g, '');
+  if (!/^\d{13,19}$/.test(cardNumber)) return false;
+  let sum = 0;
+  let doubleDigit = false;
+  for (let index = cardNumber.length - 1; index >= 0; index -= 1) {
+    let digit = Number(cardNumber[index]);
+    if (doubleDigit) digit = digit * 2 > 9 ? digit * 2 - 9 : digit * 2;
+    sum += digit;
+    doubleDigit = !doubleDigit;
+  }
+  return sum % 10 === 0;
 }
