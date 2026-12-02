@@ -1,5 +1,6 @@
 import { events } from './mockData.js';
 const copy = value => structuredClone(value);
+const bookings = new Map();
 
 export async function listEvents({ q = '', city = '', maxPriceCents, sort = 'date' } = {}) {
   const needle = q.trim().toLowerCase();
@@ -22,26 +23,24 @@ export async function createBooking({ tierId, quantity }) {
   if (quantity > tier.seatsLeft) throw new Error(`Only ${tier.seatsLeft} seat${tier.seatsLeft === 1 ? '' : 's'} remain.`);
   tier.seatsLeft -= quantity;
   const reference = `MOCK-${Date.now().toString(36).toUpperCase()}`; 
-  return { reference, status: 'pending', tierId, quantity, totalCents: tier.priceCents * quantity, holdExpiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString() }; 
+  const booking = { reference, status: 'pending', tierId, quantity, amountCents: tier.priceCents * quantity, holdExpiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString() };
+  bookings.set(reference, booking);
+  return copy(booking);
 }
 
 export async function pay(reference, cardNumber) { 
   if (!reference) throw new Error('Booking reference is required.'); 
   const normalized = String(cardNumber ?? '').replace(/[\s-]/g, '');
   if (!normalized) throw new Error('Card number is required.');
-  if (!/^\d{13,19}$/.test(normalized) || !isValidCardNumber(normalized)) throw new Error('Enter a valid card number.');
+  if (!/^\d{11,16}$/.test(normalized)) throw new Error('Enter a valid card number.');
   if (normalized === '4000000000000002') throw new Error('Payment declined. Check the card details and try again.'); 
-  return { reference, status: 'confirmed', paidAt: new Date().toISOString() }; 
+  const booking = bookings.get(reference);
+  if (!booking) throw new Error('Booking not found.');
+  const paidBooking = { ...booking, status: 'paid', paidAt: new Date().toISOString() };
+  bookings.set(reference, paidBooking);
+  return copy(paidBooking);
 }
 
 export function isValidCardNumber(cardNumber) {
-  let sum = 0;
-  let doubleDigit = false;
-  for (let index = cardNumber.length - 1; index >= 0; index -= 1) {
-    let digit = Number(cardNumber[index]);
-    if (doubleDigit) digit = digit * 2 > 9 ? digit * 2 - 9 : digit * 2;
-    sum += digit;
-    doubleDigit = !doubleDigit;
-  }
-  return sum % 10 === 0;
+  return /^\d{11,16}$/.test(String(cardNumber ?? '').replace(/[\s-]/g, ''));
 }

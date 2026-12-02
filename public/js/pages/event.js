@@ -1,5 +1,8 @@
 import { getEvent, createBooking, pay } from '../api.js';
 import { el, formatDate, formatPrice } from '../ui.js';
+import { getTierViewModel, isValidQuantity } from './eventRules.js';
+
+export { getTierViewModel, isValidQuantity } from './eventRules.js';
 
 const root = document.querySelector('#event'), id = new URLSearchParams(location.search).get('id');
 let event;
@@ -14,13 +17,13 @@ try {
 function renderEvent() {
   const tiers = el('div', { className: 'tiers' });
   for (const tier of event.tiers) { 
-    const soldOut = tier.seatsLeft === 0; 
+    const view = getTierViewModel(tier);
     const quantity = el('input', { 
       id: `quantity-${tier.id}`, 
       type: 'number', 
       min: '1', 
-      max: String(Math.min(10, tier.seatsLeft)), 
-      value: '1', disabled: soldOut }
+      max: String(view.maxQuantity),
+      value: '1', disabled: view.disabled }
     ); 
   
     const label = el('label', { 
@@ -30,12 +33,12 @@ function renderEvent() {
     
     const button = el('button', { 
       type: 'button', 
-      disabled: soldOut, 
+      disabled: view.disabled,
       onClick: () => beginCheckout(tier, quantity) 
       }, 
-      soldOut ? 'Sold out' : 'Book tickets'
+      view.buttonLabel
     ); 
-    tiers.append(el('article', { className: `tier ${soldOut ? 'sold-out' : ''}`, 'data-tier-id': tier.id }, [el('h3', { textContent: tier.name }), el('p', { className: 'price', textContent: formatPrice(tier.priceCents) }), el('p', { className: 'tier-availability', textContent: soldOut ? 'Sold out' : `${tier.seatsLeft} seats left` }), label, quantity, button])); 
+    tiers.append(el('article', { className: `tier ${view.soldOut ? 'sold-out' : ''}`, 'data-tier-id': tier.id }, [el('h3', { textContent: tier.name }), el('p', { className: 'price', textContent: formatPrice(tier.priceCents) }), el('p', { className: 'tier-availability', textContent: view.availabilityLabel }), label, quantity, button]));
   }
   root.replaceChildren(el('section', { className: 'event-intro' }, [el('p', { className: 'eyebrow', textContent: event.city }), el('h1', { textContent: event.title }), el('p', { textContent: `${event.venue} · ${formatDate(event.startsAt)}` }), el('p', { textContent: event.description })]), el('section', {}, [el('h2', { textContent: 'Choose your tickets' }), tiers]), el('section', { id: 'checkout', className: 'checkout', hidden: true }));
 }
@@ -43,7 +46,7 @@ function renderEvent() {
 function beginCheckout(tier, quantityInput) {
   const quantity = Number(quantityInput.value);
   const maximum = Math.min(10, tier.seatsLeft);
-  if (!Number.isInteger(quantity) || quantity < 1 || quantity > maximum) {
+  if (!isValidQuantity(quantity, tier.seatsLeft)) {
     showError(new Error(`Choose a whole number of seats from 1 to ${maximum}.`));
     return;
   }

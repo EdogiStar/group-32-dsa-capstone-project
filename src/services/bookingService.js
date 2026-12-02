@@ -40,14 +40,5 @@ export function createBookingService(repository, paymentGateway) {
 
 function isValidCardNumber(value) {
   const cardNumber = String(value ?? '').replace(/[\s-]/g, '');
-  if (!/^\d{13,19}$/.test(cardNumber)) return false;
-  let sum = 0;
-  let doubleDigit = false;
-  for (let index = cardNumber.length - 1; index >= 0; index -= 1) {
-    let digit = Number(cardNumber[index]);
-    if (doubleDigit) digit = digit * 2 > 9 ? digit * 2 - 9 : digit * 2;
-    sum += digit;
-    doubleDigit = !doubleDigit;
-  }
-  return sum % 10 === 0;
+  return /^\d{11,16}$/.test(cardNumber);
 }
