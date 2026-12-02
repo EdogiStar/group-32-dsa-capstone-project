@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { request } from 'node:http';
 import { buildServer } from '../src/server.js';
+import { createMemoryRepository } from '../src/repositories/memory.js';
 
 async function call(port, method, path, body, headers = {}) {
   return new Promise((resolve, reject) => {
@@ -17,7 +18,7 @@ async function call(port, method, path, body, headers = {}) {
 }
 
 test('Build 4 API supports create, publish, search, book, pay and cancel', async (t) => {
-  const server = buildServer();
+  const server = buildServer({ repository: createMemoryRepository() });
   await new Promise((resolve) => server.listen(0, resolve));
   t.after(() => server.close());
   const { port } = server.address();
@@ -38,7 +39,7 @@ test('Build 4 API supports create, publish, search, book, pay and cancel', async
 
 
 test('declined payment leaves the booking pending and cancel releases seats', async (t) => {
-  const server = buildServer();
+  const server = buildServer({ repository: createMemoryRepository() });
   await new Promise((resolve) => server.listen(0, resolve));
   t.after(() => server.close());
   const { port } = server.address();

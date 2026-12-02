@@ -11,8 +11,7 @@ export function createBookingService(repository, paymentGateway) {
       const event = await repository.getEvent(tier.eventId);
       if (!event || event.status !== 'published') throw new DomainError('INVALID_STATE', 'Tickets are not available for this event');
       if (!Number.isInteger(input?.quantity) || input.quantity < 1 || input.quantity > 10) throw new DomainError('VALIDATION', 'quantity must be a whole number from 1 to 10');
-      if (tier.sold + input.quantity > tier.capacity) throw new DomainError('SOLD_OUT', 'Not enough seats available');
-      await repository.updateTier(tier.id, { sold: tier.sold + input.quantity });
+      if (!(await repository.reserveSeats(tier.id, input.quantity))) throw new DomainError('SOLD_OUT', 'Not enough seats available');
       return repository.createBooking({ reference: randomUUID(), userId, tierId: tier.id, quantity: input.quantity, amountCents: tier.priceCents * input.quantity, status: 'pending' });
     },
     async pay(userId, reference, input = {}) {

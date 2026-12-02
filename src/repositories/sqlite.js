@@ -84,6 +84,13 @@ export class SqliteRepository {
     return { ...saved };
   }
 
+  async reserveSeats(id, quantity) {
+    const result = this.database.prepare(
+      'UPDATE ticket_tiers SET sold = sold + ? WHERE id = ? AND sold + ? <= capacity'
+    ).run(quantity, id, quantity);
+    return result.changes === 1;
+  }
+
   async listTiers(eventId) {
     return this.database.prepare('SELECT * FROM ticket_tiers WHERE event_id = ?').all(eventId).map(rowToTier);
   }

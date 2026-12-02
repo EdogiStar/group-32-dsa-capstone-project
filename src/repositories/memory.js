@@ -33,6 +33,12 @@ export class MemoryRepository {
     Object.assign(tier, changes);
     return { ...tier };
   }
+  async reserveSeats(id, quantity) {
+    const tier = this.#tiers.get(id);
+    if (!tier || tier.sold + quantity > tier.capacity) return false;
+    tier.sold += quantity;
+    return true;
+  }
   async listTiers(eventId) {
     return [...this.#tiers.values()].filter((tier) => tier.eventId === eventId).map((tier) => ({ ...tier }));
   }

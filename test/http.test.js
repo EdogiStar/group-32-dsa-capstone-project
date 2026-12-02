@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { request } from 'node:http';
 import { buildServer } from '../src/server.js';
+import { createMemoryRepository } from '../src/repositories/memory.js';
 
 test('GET /health responds over real HTTP', async (t) => {
-  const server = buildServer();
+  const server = buildServer({ repository: createMemoryRepository() });
   await new Promise((resolve) => server.listen(0, resolve));
   t.after(() => server.close());
   const { port } = server.address();
