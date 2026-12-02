@@ -1,5 +1,24 @@
 <!doctype html>
 <html lang="en">
-  <head><meta charset="utf-8"><title>Event Ticketing</title></head>
-  <body><h1>Event Ticketing</h1></body>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Ticketly · Find events</title>
+    <link rel="stylesheet" href="/css/styles.css">
+  </head>
+  <body>
+    <header class="site-header"><a class="brand" href="/">Ticketly</a></header>
+    <main class="container">
+      <section class="hero"><p class="eyebrow">Live experiences, simply booked</p><h1>Find your next event.</h1><p>Browse published events and reserve your seat in a few clicks.</p></section>
+      <form id="filters" class="filters" aria-label="Filter events">
+        <div><label for="search">Search</label><input id="search" name="search" type="search" placeholder="Title or venue"></div>
+        <div><label for="city">City</label><select id="city" name="city"><option value="">All cities</option></select></div>
+        <div><label for="max-price">Maximum ticket price</label><input id="max-price" name="max-price" type="number" min="0" step="1" placeholder="Any price"></div>
+        <div><label for="sort">Sort by</label><select id="sort" name="sort"><option value="date">Date</option><option value="price">Lowest price</option><option value="title">Title</option></select></div>
+      </form>
+      <p id="status" class="status" role="status"></p>
+      <section id="events" class="event-grid" aria-label="Events"></section>
+    </main>
+    <script type="module" src="/js/pages/home.js"></script>
+  </body>
 </html>
