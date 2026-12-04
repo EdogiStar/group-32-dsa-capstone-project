@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Ticketly · Organizer</title>
+    <link rel="stylesheet" href="/css/styles.css">
+  </head>
+  <body>
+    <header class="site-header"><a class="brand" href="/">Ticketly</a></header>
+    <main class="container">
+      <h1>Organizer dashboard</h1>
+      <form id="event-form" class="filters">
+        <div><label for="title">Event title</label><input id="title" name="title" required></div>
+        <div><label for="city">City</label><input id="city" name="city" required></div>
+        <div><label for="venue">Venue</label><input id="venue" name="venue"></div>
+        <div><label for="starts-at">Date and time</label><input id="starts-at" name="startsAt" type="datetime-local" required></div>
+        <div><button id="create-event" type="submit">Create event</button></div>
+      </form>
+      <p id="status" class="status" role="status" aria-live="polite">Loading your events…</p>
+      <p id="error" class="error" role="alert"></p>
+      <section id="events" class="event-grid" aria-label="Your events"></section>
+    </main>
+    <script type="module" src="/js/pages/organizer.js"></script>
+  </body>
+</html>

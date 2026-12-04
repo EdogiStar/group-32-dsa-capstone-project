@@ -25,5 +25,8 @@
   "bugs": {
     "url": "https://github.com/EdogiStar/group-32-dsa-capstone-project/issues"
   },
-  "homepage": "https://github.com/EdogiStar/group-32-dsa-capstone-project#readme"
+  "homepage": "https://github.com/EdogiStar/group-32-dsa-capstone-project#readme",
+  "dependencies": {
+    "dotenv": "^18.0.10"
+  }
 }

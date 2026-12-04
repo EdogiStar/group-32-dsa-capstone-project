@@ -32,14 +32,37 @@ test('mock card validation accepts random 11-16 digit numbers only', () => {
   assert.equal(isValidCardNumber(''), false);
 });
 
-test('mock booking and payment responses use the real API field names and statuses', async () => {
+test('booking and payment use the authenticated API and real response fields', async (t) => {
+  const originalFetch = globalThis.fetch;
+  const originalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  let latestRequest;
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: { getItem: () => JSON.stringify({ token: 'test-token' }) },
+  });
+  globalThis.fetch = async (url, options) => {
+    latestRequest = { url, options };
+    const body = options.method === 'POST' && url.endsWith('/bookings')
+      ? { reference: 'BK-1', status: 'pending', amountCents: 500000 }
+      : { reference: 'BK-1', status: 'paid', amountCents: 500000 };
+    return { ok: true, status: 200, json: async () => body };
+  };
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+    if (originalStorage) Object.defineProperty(globalThis, 'localStorage', originalStorage);
+    else delete globalThis.localStorage;
+  });
+
   const booking = await createBooking({ tierId: 'tier-general', quantity: 1 });
   assert.equal(booking.status, 'pending');
   assert.equal(booking.amountCents, 500000);
   assert.equal('totalCents' in booking, false);
-  assert.ok(booking.holdExpiresAt);
+  assert.equal(latestRequest.url, '/api/bookings');
+  assert.equal(latestRequest.options.headers.Authorization, 'Bearer test-token');
 
   const paid = await pay(booking.reference, '12345678901');
   assert.equal(paid.status, 'paid');
   assert.equal(paid.amountCents, 500000);
+  assert.equal(latestRequest.url, '/api/bookings/BK-1/pay');
+  assert.deepEqual(JSON.parse(latestRequest.options.body), { cardNumber: '12345678901' });
 });

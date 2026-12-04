@@ -5,7 +5,7 @@ import { DomainError } from '../domain/errors.js';
 export function createBookingService(repository, paymentGateway) {
   return {
     async book(userId, input) {
-      if (!userId) throw new DomainError('UNAUTHORIZED', 'x-user-id is required');
+      if (!userId) throw new DomainError('UNAUTHENTICATED', 'A valid bearer token is required');
       const tier = await repository.getTier(input?.tierId);
       if (!tier) throw new DomainError('NOT_FOUND', 'Ticket tier not found');
       const event = await repository.getEvent(tier.eventId);
@@ -17,7 +17,7 @@ export function createBookingService(repository, paymentGateway) {
     async pay(userId, reference, input = {}) {
       const booking = await repository.getBooking(reference);
       if (!booking) throw new DomainError('NOT_FOUND', 'Booking not found');
-      if (booking.userId !== userId) throw new DomainError('FORBIDDEN', 'Only the booking owner can pay');
+      if (booking.userId !== userId) throw new DomainError('NOT_FOUND', 'Booking not found');
       assertTransition(booking.status, 'paid');
       if (input.cardNumber !== undefined && !isValidCardNumber(input.cardNumber)) {
         throw new DomainError('VALIDATION', 'Enter a valid card number');
@@ -29,11 +29,19 @@ export function createBookingService(repository, paymentGateway) {
     async cancel(userId, reference) {
       const booking = await repository.getBooking(reference);
       if (!booking) throw new DomainError('NOT_FOUND', 'Booking not found');
-      if (booking.userId !== userId) throw new DomainError('FORBIDDEN', 'Only the booking owner can cancel');
+      if (booking.userId !== userId) throw new DomainError('NOT_FOUND', 'Booking not found');
       assertTransition(booking.status, 'cancelled');
       const tier = await repository.getTier(booking.tierId);
       await repository.updateTier(tier.id, { sold: tier.sold - booking.quantity });
       return repository.updateBooking(reference, { status: 'cancelled', cancelledAt: new Date().toISOString() });
+    },
+    async getBooking(userId, reference) {
+      const booking = await repository.getBooking(reference);
+      if (!booking || booking.userId !== userId) throw new DomainError('NOT_FOUND', 'Booking not found');
+      return booking;
+    },
+    async listBookings(userId) {
+      return repository.listBookings(userId);
     },
   };
 }

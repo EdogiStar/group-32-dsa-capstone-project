@@ -3,7 +3,7 @@ import { openDatabase } from '../db/connection.js';
 
 function rowToEvent(row) {
   if (!row) return null;
-  return { id: row.id, title: row.title, city: row.city, venue: row.venue, startsAt: row.starts_at, status: row.status };
+  return { id: row.id, ownerId: row.owner_id ?? null, title: row.title, city: row.city, venue: row.venue, startsAt: row.starts_at, status: row.status };
 }
 
 function rowToTier(row) {
@@ -26,6 +26,11 @@ function rowToBooking(row) {
   };
 }
 
+function rowToUser(row) {
+  if (!row) return null;
+  return { id: row.id, email: row.email, role: row.role, passwordHash: row.password_hash ?? null };
+}
+
 export class SqliteRepository {
   constructor(database) {
     this.database = database;
@@ -36,11 +41,26 @@ export class SqliteRepository {
     this.database.prepare('INSERT OR IGNORE INTO users (id) VALUES (?)').run(userId);
   }
 
+  async createUser(user) {
+    const result = this.database.prepare(
+      'INSERT OR IGNORE INTO users (id, email, password_hash, role) VALUES (?, ?, ?, ?)'
+    ).run(user.id, user.email, user.passwordHash, user.role);
+    return result.changes === 1 ? { ...user } : null;
+  }
+
+  async getUser(id) {
+    return rowToUser(this.database.prepare('SELECT * FROM users WHERE id = ?').get(id));
+  }
+
+  async getUserByEmail(email) {
+    return rowToUser(this.database.prepare('SELECT * FROM users WHERE email = ?').get(email));
+  }
+
   async createEvent(event) {
     const saved = { ...event, id: event.id ?? randomUUID() };
     this.database.prepare(
-      'INSERT INTO events (id, title, city, venue, starts_at, status) VALUES (?, ?, ?, ?, ?, ?)'
-    ).run(saved.id, saved.title, saved.city, saved.venue, saved.startsAt, saved.status);
+      'INSERT INTO events (id, owner_id, title, city, venue, starts_at, status) VALUES (?, ?, ?, ?, ?, ?, ?)'
+    ).run(saved.id, saved.ownerId ?? null, saved.title, saved.city, saved.venue, saved.startsAt, saved.status);
     return { ...saved };
   }
 
@@ -53,13 +73,17 @@ export class SqliteRepository {
     if (!event) return null;
     const saved = { ...event, ...changes };
     this.database.prepare(
-      'UPDATE events SET title = ?, city = ?, venue = ?, starts_at = ?, status = ? WHERE id = ?'
-    ).run(saved.title, saved.city, saved.venue, saved.startsAt, saved.status, id);
+      'UPDATE events SET owner_id = ?, title = ?, city = ?, venue = ?, starts_at = ?, status = ? WHERE id = ?'
+    ).run(saved.ownerId ?? null, saved.title, saved.city, saved.venue, saved.startsAt, saved.status, id);
     return { ...saved };
   }
 
   async listEvents() {
     return this.database.prepare('SELECT * FROM events').all().map(rowToEvent);
+  }
+
+  async listEventsByOwner(ownerId) {
+    return this.database.prepare('SELECT * FROM events WHERE owner_id = ?').all(ownerId).map(rowToEvent);
   }
 
   async createTier(tier) {
@@ -106,6 +130,16 @@ export class SqliteRepository {
 
   async getBooking(reference) {
     return rowToBooking(this.database.prepare('SELECT * FROM bookings WHERE reference = ?').get(reference));
+  }
+
+  async listBookings(userId) {
+    return this.database.prepare(
+      'SELECT bookings.*, ticket_tiers.name AS tier_name, events.title AS event_title FROM bookings JOIN ticket_tiers ON ticket_tiers.id = bookings.tier_id JOIN events ON events.id = ticket_tiers.event_id WHERE bookings.user_id = ? ORDER BY bookings.rowid DESC'
+    ).all(userId).map((row) => ({
+      ...rowToBooking(row),
+      tierName: row.tier_name,
+      eventTitle: row.event_title,
+    }));
   }
 
   async updateBooking(reference, changes) {

@@ -177,3 +177,7 @@ npm run oversell   # 50 people try to book the last seat at the same moment
 `npm run oversell` sends 50 simultaneous booking requests for the last seat. Before the database fix, all 50 requests reported success even though the tier showed only 1 seat sold. Now one atomic statement, `UPDATE ticket_tiers SET sold = sold + ? WHERE id = ? AND sold + ? <= capacity`, reserves the seat: 1 booking succeeds and 49 get `SOLD_OUT`; the demo reports 1 successful booking and 1 seat sold. `test/oversell.test.js` proves the fix and fails if it is removed.
 
 The server's database lives in `data/ticketing.db` (set `DATABASE_PATH` to use another file). Delete the `data/` folder to start again. The schema, with its PRIMARY KEY, FOREIGN KEY, UNIQUE and CHECK constraints, is in `src/db/schema.sql`.
+
+## Build 7: login and roles
+
+Set `AUTH_TOKEN_SECRET` to a random value of at least 32 characters before starting the server. Signup and login are available at `/login.html`; organizers manage events at `/organizer.html`, and attendees view bookings at `/tickets.html`. Protected API requests use an `Authorization: Bearer <token>` header. See [docs/api-examples.md](docs/api-examples.md) for authenticated API examples.

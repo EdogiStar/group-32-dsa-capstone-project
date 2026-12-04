@@ -12,6 +12,10 @@ export function openDatabase(databasePath) {
   database.exec('PRAGMA foreign_keys = ON');
   database.exec('PRAGMA journal_mode = WAL');
   database.exec(readFileSync(SCHEMA_PATH, 'utf8'));
+  const userColumns = database.prepare('PRAGMA table_info(users)').all().map((column) => column.name);
+  if (!userColumns.includes('password_hash')) database.exec('ALTER TABLE users ADD COLUMN password_hash TEXT');
+  const eventColumns = database.prepare('PRAGMA table_info(events)').all().map((column) => column.name);
+  if (!eventColumns.includes('owner_id')) database.exec('ALTER TABLE events ADD COLUMN owner_id TEXT');
   return database;
 }
 

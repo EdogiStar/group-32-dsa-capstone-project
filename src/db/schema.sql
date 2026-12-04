@@ -4,18 +4,21 @@ CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL DEFAULT '',
   email TEXT UNIQUE,
+  password_hash TEXT,
   role TEXT NOT NULL DEFAULT 'attendee'
     CHECK (role IN ('attendee', 'organizer', 'staff'))
 );
 
 CREATE TABLE IF NOT EXISTS events (
   id TEXT PRIMARY KEY,
+  owner_id TEXT,
   title TEXT NOT NULL CHECK (length(trim(title)) > 0),
   city TEXT NOT NULL CHECK (length(trim(city)) > 0),
   venue TEXT NOT NULL DEFAULT '',
   starts_at TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'draft'
-    CHECK (status IN ('draft', 'published'))
+    CHECK (status IN ('draft', 'published')),
+  FOREIGN KEY (owner_id) REFERENCES users(id)
 );
 
 CREATE TABLE IF NOT EXISTS ticket_tiers (

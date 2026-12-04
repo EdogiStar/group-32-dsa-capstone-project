@@ -7,11 +7,13 @@ export { getTierViewModel, isValidQuantity } from './eventRules.js';
 const root = document.querySelector('#event'), id = new URLSearchParams(location.search).get('id');
 let event;
 
-try { 
-  event = await getEvent(id); 
-  renderEvent(); 
-} catch (error) { 
-  root.replaceChildren(el('h1', { textContent: error.message })); 
+root.setAttribute('aria-live', 'polite');
+root.textContent = 'Loading event…';
+try {
+  event = await getEvent(id);
+  renderEvent();
+} catch (error) {
+  root.replaceChildren(el('p', { className: 'error', role: 'alert', textContent: error.message }));
 }
 
 function renderEvent() {
@@ -40,7 +42,7 @@ function renderEvent() {
     ); 
     tiers.append(el('article', { className: `tier ${view.soldOut ? 'sold-out' : ''}`, 'data-tier-id': tier.id }, [el('h3', { textContent: tier.name }), el('p', { className: 'price', textContent: formatPrice(tier.priceCents) }), el('p', { className: 'tier-availability', textContent: view.availabilityLabel }), label, quantity, button]));
   }
-  root.replaceChildren(el('section', { className: 'event-intro' }, [el('p', { className: 'eyebrow', textContent: event.city }), el('h1', { textContent: event.title }), el('p', { textContent: `${event.venue} · ${formatDate(event.startsAt)}` }), el('p', { textContent: event.description })]), el('section', {}, [el('h2', { textContent: 'Choose your tickets' }), tiers]), el('section', { id: 'checkout', className: 'checkout', hidden: true }));
+  root.replaceChildren(el('section', { className: 'event-intro' }, [el('p', { className: 'eyebrow', textContent: event.city }), el('h1', { textContent: event.title }), el('p', { textContent: `${event.venue} · ${formatDate(event.startsAt)}` }), ...(event.description ? [el('p', { textContent: event.description })] : [])]), el('section', {}, [el('h2', { textContent: 'Choose your tickets' }), tiers]), el('section', { id: 'checkout', className: 'checkout', hidden: true }));
 }
 
 function beginCheckout(tier, quantityInput) {
@@ -71,34 +73,36 @@ function updateTierAvailability(tier) {
   card.classList.toggle('sold-out', soldOut);
 }
 
-function showCheckout(booking, tier) { 
-  const checkout = document.querySelector('#checkout'); 
-  checkout.hidden = false; 
-  const card = el('input', { id: 'card', type: 'text', inputmode: 'numeric', autocomplete: 'cc-number', placeholder: '4111 1111 1111 1111', required: true, 'aria-describedby': 'payment-error' }); 
-  const form = el('form', { className: 'payment-form' }, [el('h2', { textContent: 'Checkout' }), el('p', { textContent: `Held: ${formatPrice(booking.totalCents)} · Reference ${booking.reference}` }), el('p', { id: 'countdown', className: 'countdown', role: 'timer' }), el('label', { for: 'card', textContent: 'Mock card number' }), card, el('button', { type: 'submit' }, 'Pay now'), el('p', { id: 'payment-error', className: 'error', role: 'alert' })]); 
-  checkout.replaceChildren(form); 
-  let expires = new Date(booking.holdExpiresAt).getTime(); 
-  const timer = setInterval(() => { const remaining = Math.max(0, expires - Date.now()); 
-    document.querySelector('#countdown').textContent = `Seats held for ${Math.floor(remaining / 60000)}:${String(Math.floor(remaining / 1000) % 60).padStart(2, '0')}`; 
-    if (!remaining) clearInterval(timer); 
-  }, 250); 
-  
-  form.addEventListener('submit', async e => { e.preventDefault(); 
-    const error = document.querySelector('#payment-error'); 
-    error.textContent = ''; 
-    try { 
-      await pay(booking.reference, card.value); 
-      form.replaceChildren(el('h2', { textContent: 'Booking confirmed' }), el('p', { textContent: `Your booking ${booking.reference} is confirmed.` })); 
-      clearInterval(timer); 
-    } catch (err) { 
-      error.textContent = err.message; 
-    } 
-  }); 
-  checkout.scrollIntoView({ behavior: 'smooth' }); 
+function showCheckout(booking) {
+  const checkout = document.querySelector('#checkout');
+  checkout.hidden = false;
+  const card = el('input', { id: 'card', type: 'text', inputmode: 'numeric', autocomplete: 'cc-number', placeholder: '4111 1111 1111 1111', required: true, 'aria-describedby': 'payment-error' });
+  const button = el('button', { type: 'submit' }, 'Pay now');
+  const form = el('form', { className: 'payment-form' }, [el('h2', { textContent: 'Checkout' }), el('p', { textContent: `Amount: ${formatPrice(booking.amountCents)} · Reference ${booking.reference}` }), el('label', { for: 'card', textContent: 'Mock card number' }), card, button, el('p', { id: 'payment-error', className: 'error', role: 'alert' })]);
+  checkout.replaceChildren(form);
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const error = document.querySelector('#payment-error');
+    error.textContent = '';
+    button.disabled = true;
+    button.textContent = 'Processing…';
+    try {
+      await pay(booking.reference, card.value);
+      form.replaceChildren(el('h2', { textContent: 'Booking confirmed' }), el('p', { textContent: `Your booking ${booking.reference} is confirmed.` }), el('a', { className: 'button', href: '/tickets.html' }, 'View my tickets'));
+    } catch (err) {
+      error.textContent = err.message;
+      button.disabled = false;
+      button.textContent = 'Pay now';
+    }
+  });
+  checkout.scrollIntoView({ behavior: 'smooth' });
 }
 
-function showError(error) { 
-  const checkout = document.querySelector('#checkout'); 
-  checkout.hidden = false; 
-  checkout.replaceChildren(el('p', { className: 'error', role: 'alert', textContent: error.message })); 
+function showError(error) {
+  const checkout = document.querySelector('#checkout');
+  checkout.hidden = false;
+  const message = el('p', { className: 'error', role: 'alert', textContent: error.message });
+  checkout.replaceChildren(message);
+  if (error.status === 401) checkout.append(el('a', { className: 'button', href: '/login.html' }, 'Sign in to book'));
 }

@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Ticketly · My tickets</title>
+    <link rel="stylesheet" href="/css/styles.css">
+  </head>
+  <body>
+    <header class="site-header"><a class="brand" href="/">Ticketly</a></header>
+    <main class="container">
+      <h1>My tickets</h1>
+      <p id="status" class="status" role="status" aria-live="polite">Loading your bookings…</p>
+      <p id="error" class="error" role="alert"></p>
+      <section id="tickets" class="event-grid" aria-label="My bookings"></section>
+    </main>
+    <script type="module" src="/js/pages/tickets.js"></script>
+  </body>
+</html>
