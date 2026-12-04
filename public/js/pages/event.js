@@ -1,4 +1,4 @@
-import { getEvent, createBooking, pay } from '../api.js';
+import { getEvent, createBooking, pay, joinWaitlist } from '../api.js';
 import { el, formatDate, formatPrice } from '../ui.js';
 import { getTierViewModel, isValidQuantity } from './eventRules.js';
 
@@ -35,11 +35,13 @@ function renderEvent() {
     
     const button = el('button', { 
       type: 'button', 
-      disabled: view.disabled,
-      onClick: () => beginCheckout(tier, quantity) 
+      disabled: false,
+      onClick: () => view.soldOut ? beginWaitlist(tier, quantity, button) : beginCheckout(tier, quantity)
       }, 
-      view.buttonLabel
+      view.soldOut ? 'Join waitlist' : view.buttonLabel
     ); 
+    quantity.disabled = false;
+    quantity.max = view.soldOut ? '10' : String(view.maxQuantity);
     tiers.append(el('article', { className: `tier ${view.soldOut ? 'sold-out' : ''}`, 'data-tier-id': tier.id }, [el('h3', { textContent: tier.name }), el('p', { className: 'price', textContent: formatPrice(tier.priceCents) }), el('p', { className: 'tier-availability', textContent: view.availabilityLabel }), label, quantity, button]));
   }
   root.replaceChildren(el('section', { className: 'event-intro' }, [el('p', { className: 'eyebrow', textContent: event.city }), el('h1', { textContent: event.title }), el('p', { textContent: `${event.venue} · ${formatDate(event.startsAt)}` }), ...(event.description ? [el('p', { textContent: event.description })] : [])]), el('section', {}, [el('h2', { textContent: 'Choose your tickets' }), tiers]), el('section', { id: 'checkout', className: 'checkout', hidden: true }));
@@ -57,6 +59,23 @@ function beginCheckout(tier, quantityInput) {
     updateTierAvailability(tier);
     showCheckout(booking, tier);
   }).catch(showError);
+}
+
+async function beginWaitlist(tier, quantityInput, button) {
+  const quantity = Number(quantityInput.value);
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 10) {
+    showError(new Error('Choose a whole number of tickets from 1 to 10.'));
+    return;
+  }
+  button.disabled = true;
+  try {
+    await joinWaitlist({ tierId: tier.id, quantity });
+    button.textContent = 'Joined waitlist';
+    showMessage('You have joined the waitlist for this ticket tier.');
+  } catch (error) {
+    button.disabled = false;
+    showError(error);
+  }
 }
 
 function updateTierAvailability(tier) {
@@ -105,4 +124,10 @@ function showError(error) {
   const message = el('p', { className: 'error', role: 'alert', textContent: error.message });
   checkout.replaceChildren(message);
   if (error.status === 401) checkout.append(el('a', { className: 'button', href: '/login.html' }, 'Sign in to book'));
+}
+
+function showMessage(message) {
+  const checkout = document.querySelector('#checkout');
+  checkout.hidden = false;
+  checkout.replaceChildren(el('p', { role: 'status', textContent: message }));
 }

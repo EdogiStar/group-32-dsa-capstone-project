@@ -28,14 +28,4 @@ export const events = [
     description: 'Authors, readers and curious minds meet for a day of stories and ideas.', 
     tiers: [{ id: 'tier-entry', name: 'Entry', priceCents: 150000, capacity: 80, seatsLeft: 0 }] 
   },
-
-  //   { 
-  //   id: 'evt-port-harcourt-books', 
-  //   title: 'Port Harcourt Books & Ideas', 
-  //   city: 'Port Harcourt', 
-  //   venue: 'Oak Event Center', 
-  //   startsAt: '2027-01-09T11:00:00Z', 
-  //   description: 'Authors, readers and curious minds meet for a day of stories and ideas.', 
-  //   tiers: [{ id: 'tier-entry', name: 'Entry', priceCents: 150000, capacity: 80, seatsLeft: 0 }] 
-  // }
 ];

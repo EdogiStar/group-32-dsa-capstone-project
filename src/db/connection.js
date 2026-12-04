@@ -16,6 +16,11 @@ export function openDatabase(databasePath) {
   if (!userColumns.includes('password_hash')) database.exec('ALTER TABLE users ADD COLUMN password_hash TEXT');
   const eventColumns = database.prepare('PRAGMA table_info(events)').all().map((column) => column.name);
   if (!eventColumns.includes('owner_id')) database.exec('ALTER TABLE events ADD COLUMN owner_id TEXT');
+  const bookingColumns = database.prepare('PRAGMA table_info(bookings)').all().map((column) => column.name);
+  if (!bookingColumns.includes('created_at')) database.exec('ALTER TABLE bookings ADD COLUMN created_at TEXT');
+  if (!bookingColumns.includes('expired_at')) database.exec('ALTER TABLE bookings ADD COLUMN expired_at TEXT');
+  if (!bookingColumns.includes('refund_amount_cents')) database.exec('ALTER TABLE bookings ADD COLUMN refund_amount_cents INTEGER NOT NULL DEFAULT 0');
+  database.exec("UPDATE bookings SET created_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE created_at IS NULL");
   return database;
 }
 

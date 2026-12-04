@@ -3,6 +3,7 @@ export class MemoryRepository {
   #tiers = new Map();
   #bookings = new Map();
   #users = new Map();
+  #waitlist = new Map();
   #nextId = 1;
 
   #id(prefix) { return `${prefix}-${this.#nextId++}`; }
@@ -80,6 +81,78 @@ export class MemoryRepository {
     if (!booking) return null;
     Object.assign(booking, changes);
     return { ...booking };
+  }
+  async compareAndSetBookingStatus(reference, expectedStatus, status, changes = {}) {
+    const booking = this.#bookings.get(reference);
+    if (!booking || booking.status !== expectedStatus) return false;
+    Object.assign(booking, changes, { status });
+    return true;
+  }
+  async listExpiredPending(cutoff) {
+    return [...this.#bookings.values()]
+      .filter((booking) => booking.status === 'pending' && booking.createdAt <= cutoff)
+      .map((booking) => ({ ...booking }));
+  }
+  async releaseSeats(tierId, quantity) {
+    const tier = this.#tiers.get(tierId);
+    if (!tier || tier.sold < quantity) return false;
+    tier.sold -= quantity;
+    return true;
+  }
+  async createWaitlistEntry(entry) {
+    const duplicate = [...this.#waitlist.values()].some((saved) =>
+      saved.userId === entry.userId && saved.tierId === entry.tierId
+      && (saved.status === 'waiting' || saved.status === 'offered'));
+    if (duplicate) return null;
+    const saved = { ...entry, status: 'waiting' };
+    this.#waitlist.set(saved.id, saved);
+    return { ...saved };
+  }
+  async getWaitlistEntry(id) {
+    const entry = this.#waitlist.get(id);
+    return entry ? { ...entry } : null;
+  }
+  async listWaitlistOffers(userId) {
+    return [...this.#waitlist.values()]
+      .filter((entry) => entry.userId === userId && entry.status === 'offered')
+      .map((entry) => {
+        const tier = this.#tiers.get(entry.tierId);
+        const event = tier ? this.#events.get(tier.eventId) : null;
+        return { ...entry, tierName: tier?.name, eventTitle: event?.title };
+      });
+  }
+  async listExpiredWaitlistOffers(now) {
+    return [...this.#waitlist.values()]
+      .filter((entry) => entry.status === 'offered' && entry.offerExpiresAt <= now)
+      .map((entry) => ({ ...entry }));
+  }
+  async compareAndSetWaitlistStatus(id, expectedStatus, status, changes = {}) {
+    const entry = this.#waitlist.get(id);
+    if (!entry || entry.status !== expectedStatus) return false;
+    Object.assign(entry, changes, { status });
+    return true;
+  }
+  async offerNextWaitlistEntry(tierId, offeredAt, offerExpiresAt) {
+    const hasOffer = [...this.#waitlist.values()].some((entry) =>
+      entry.tierId === tierId && entry.status === 'offered');
+    if (hasOffer) return null;
+    const next = [...this.#waitlist.values()]
+      .filter((entry) => entry.tierId === tierId && entry.status === 'waiting')
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
+    if (!next) return null;
+    const tier = this.#tiers.get(tierId);
+    if (!tier || tier.sold + next.quantity > tier.capacity) return null;
+    tier.sold += next.quantity;
+    Object.assign(next, { status: 'offered', offeredAt, offerExpiresAt });
+    return { ...next };
+  }
+  async acceptWaitlistOffer(id, userId, booking, now) {
+    const entry = this.#waitlist.get(id);
+    if (!entry || entry.userId !== userId || entry.status !== 'offered'
+      || entry.offerExpiresAt <= now) return false;
+    Object.assign(entry, { status: 'accepted', bookingReference: booking.reference });
+    this.#bookings.set(booking.reference, { ...booking });
+    return true;
   }
 }
 

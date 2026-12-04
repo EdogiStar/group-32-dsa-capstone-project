@@ -6,5 +6,8 @@ export function createMockPaymentGateway() {
         ? { success: false, code: 'PAYMENT_DECLINED' }
         : { success: true, amountCents };
     },
+    async refund({ amountCents, reference }) {
+      return { success: true, amountCents, reference };
+    },
   };
 }
