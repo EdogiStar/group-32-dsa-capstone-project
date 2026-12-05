@@ -181,3 +181,7 @@ The server's database lives in `data/ticketing.db` (set `DATABASE_PATH` to use a
 ## Build 7: login and roles
 
 Set `AUTH_TOKEN_SECRET` to a random value of at least 32 characters before starting the server. Signup and login are available at `/login.html`; organizers manage events at `/organizer.html`, and attendees view bookings at `/tickets.html`. Protected API requests use an `Authorization: Bearer <token>` header. See [docs/api-examples.md](docs/api-examples.md) for authenticated API examples.
+
+## Build 8: refunds and waitlists
+
+The booking hold and waitlist offer times default to 10 minutes. The server checks expired holds and offers every minute; tests can inject a clock and invoke the maintenance job directly. Paid attendees can preview the refund before cancelling, sold-out tiers can be joined from the event page, and current offers appear on the tickets page with an acceptance countdown.

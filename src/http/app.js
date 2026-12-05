@@ -11,6 +11,11 @@ import { config } from '../config.js';
 import { createAuthService } from '../services/authService.js';
 import { registerAuthRoutes } from '../routes/auth.js';
 import { requireRole, requireUser } from './guards.js';
+import { createClock } from '../lib/clock.js';
+import { createSeatService } from '../services/seatService.js';
+import { createWaitlistService } from '../services/waitlistService.js';
+import { registerWaitlistRoutes } from '../routes/waitlist.js';
+import { createMaintenanceJob } from '../jobs/maintenance.js';
 
 const MIME_TYPES = {
   '.css': 'text/css; charset=utf-8',
@@ -29,7 +34,7 @@ function sendError(response, status, code, message) {
   sendJson(response, status, { error: { code, message } });
 }
 
-const STATUS_BY_ERROR = { VALIDATION: 400, BAD_JSON: 400, UNAUTHENTICATED: 401, UNAUTHORIZED: 401, EMAIL_TAKEN: 409, INVALID_CREDENTIALS: 401, FORBIDDEN: 403, NOT_FOUND: 404, PAYMENT_DECLINED: 402, SOLD_OUT: 409, INVALID_STATE: 409, INVALID_TRANSITION: 409 };
+const STATUS_BY_ERROR = { VALIDATION: 400, BAD_JSON: 400, UNAUTHENTICATED: 401, UNAUTHORIZED: 401, EMAIL_TAKEN: 409, INVALID_CREDENTIALS: 401, FORBIDDEN: 403, NOT_FOUND: 404, PAYMENT_DECLINED: 402, REFUND_FAILED: 502, SOLD_OUT: 409, NOT_SOLD_OUT: 409, ALREADY_ON_WAITLIST: 409, OFFER_EXPIRED: 410, BOOKING_EXPIRED: 410, EVENT_STARTED: 409, INVALID_STATE: 409, INVALID_TRANSITION: 409 };
 
 async function readJson(request) {
   if (request.method === 'GET' || request.method === 'HEAD') return;
@@ -53,10 +58,13 @@ function safePublicPath(publicDir, pathname) {
   return resolved;
 }
 
-export function createApp({ publicDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../public'), repository = createSqliteRepository(config.databasePath), paymentGateway = createMockPaymentGateway() } = {}) {
+export function createApp({ publicDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../public'), repository = createSqliteRepository(config.databasePath), paymentGateway = createMockPaymentGateway(), clock = createClock(), holdTimeMs, offerTimeMs } = {}) {
   const router = new Router();
   const events = createEventService(repository);
-  const bookings = createBookingService(repository, paymentGateway);
+  const waitlist = createWaitlistService(repository, { clock, offerTimeMs });
+  const seats = createSeatService(repository, waitlist.offerFreedSeats);
+  const bookings = createBookingService(repository, paymentGateway, { clock, seatService: seats, holdTimeMs });
+  const maintenance = createMaintenanceJob({ bookingService: bookings, waitlistService: waitlist, clock, holdTimeMs });
   const auth = createAuthService(repository);
   registerAuthRoutes(router, auth);
   router.get('/health', (_request, response) => sendJson(response, 200, { status: 'ok' }));
@@ -91,6 +99,10 @@ export function createApp({ publicDir = path.resolve(path.dirname(fileURLToPath(
     const user = requireRole(request, 'attendee');
     sendJson(response, 200, await bookings.getBooking(user.id, request.params.reference));
   });
+  router.get('/api/bookings/:reference/refund-preview', async (request, response) => {
+    const user = requireRole(request, 'attendee');
+    sendJson(response, 200, await bookings.refundPreview(user.id, request.params.reference));
+  });
   router.post('/api/bookings', async (request, response) => {
     const user = requireRole(request, 'attendee');
     sendJson(response, 201, await bookings.book(user.id, request.body ?? {}));
@@ -103,8 +115,9 @@ export function createApp({ publicDir = path.resolve(path.dirname(fileURLToPath(
     const user = requireRole(request, 'attendee');
     sendJson(response, 200, await bookings.cancel(user.id, request.params.reference));
   });
+  registerWaitlistRoutes(router, waitlist);
 
-  return async function app(request, response) {
+  const app = async function app(request, response) {
     try {
       await readJson(request);
       const pathname = new URL(request.url, 'http://localhost').pathname;
@@ -138,4 +151,6 @@ export function createApp({ publicDir = path.resolve(path.dirname(fileURLToPath(
       } else sendError(response, 500, 'INTERNAL_ERROR', 'Internal server error');
     }
   };
+  app.runMaintenance = () => maintenance.run();
+  return app;
 }

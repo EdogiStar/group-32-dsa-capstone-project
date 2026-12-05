@@ -8,16 +8,10 @@ async function request(path, { method = 'GET', body } = {}) {
   const response = await fetch(path, {
     method,
     headers,
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-
-    
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }), 
   });
 
-// console.log("Response status:", response.status);
-// console.log("Response OK:", response.ok);
 
-// const responseText = await response.text();
-// console.log("Server response:", responseText);
 
   const result = response.status === 204 ? null : await response.json();
   if (!response.ok) {
@@ -68,6 +62,22 @@ export async function getMyBookings() {
 
 export async function cancelBooking(reference) {
   return request(`/api/bookings/${encodeURIComponent(reference)}/cancel`, { method: 'POST' });
+}
+
+export async function getRefundPreview(reference) {
+  return request(`/api/bookings/${encodeURIComponent(reference)}/refund-preview`);
+}
+
+export async function joinWaitlist(input) {
+  return request('/api/waitlist', { method: 'POST', body: input });
+}
+
+export async function getWaitlistOffers() {
+  return request('/api/waitlist/offers');
+}
+
+export async function acceptWaitlistOffer(id) {
+  return request(`/api/waitlist/${encodeURIComponent(id)}/accept`, { method: 'POST' });
 }
 
 export async function listMyEvents() {
