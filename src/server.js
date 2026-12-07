@@ -2,9 +2,6 @@ import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { createApp } from './http/app.js';
 import { config } from './config.js';
-import dotenv from 'dotenv';
-
-dotenv.config();
 
 export function buildServer(options) {
   const app = createApp(options);

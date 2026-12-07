@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Ticketly · Staff check-in</title>
+    <link rel="stylesheet" href="/css/styles.css">
+  </head>
+  <body>
+    <header class="site-header"><a class="brand" href="/">Ticketly</a></header>
+    <main class="container">
+      <h1>Staff check-in</h1>
+      <p id="status" class="status" role="status" aria-live="polite">Loading assigned events…</p>
+      <p id="error" class="error" role="alert"></p>
+      <label for="event">Event</label>
+      <select id="event" required><option value="">Choose an assigned event</option></select>
+      <section class="card">
+        <h2>Scan or enter ticket code</h2>
+        <video id="camera" playsinline muted hidden></video>
+        <div class="payment-form">
+          <button id="start-camera" type="button">Start camera scanner</button>
+          <button id="stop-camera" type="button" disabled>Stop scanner</button>
+        </div>
+        <label for="ticket-code">Signed ticket code</label>
+        <textarea id="ticket-code" rows="4" autocomplete="off" placeholder="Paste the signed code from the attendee's ticket"></textarea>
+        <button id="check-in" type="button">Check in attendee</button>
+      </section>
+      <section id="result" aria-live="polite"></section>
+    </main>
+    <script type="module" src="/js/pages/checkin.js"></script>
+  </body>
+</html>
