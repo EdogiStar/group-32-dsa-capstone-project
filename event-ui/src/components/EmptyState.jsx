@@ -1,0 +1,1 @@
+export function EmptyState({ onReset }) { return <div className="empty-state"><span>◌</span><h3>No events found</h3><p>Try a different search or location.</p><button onClick={onReset}>Clear filters</button></div> }

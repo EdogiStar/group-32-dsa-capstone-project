@@ -1,0 +1,16 @@
+.status-text{font-size:13px;color:#777}
+.checkin-card{max-width:650px;background:#fff;border:1px solid #e7e3db;border-radius:6px;padding:25px;margin-top:26px;display:grid;gap:18px}
+.checkin-card label{display:grid;gap:7px;font-size:12px;font-weight:600}
+.checkin-card select,.checkin-card textarea{width:100%;border:1px solid #e1ded7;border-radius:5px;background:#fff;padding:12px;font:inherit;color:#20242b}
+.scanner-actions{display:flex;gap:10px;flex-wrap:wrap}
+.checkin-camera{width:100%;max-height:320px;background:#20242b;border-radius:5px;object-fit:cover}
+.checkin-result{max-width:650px;margin-top:20px;padding:20px;background:#e6f1e3;border:1px solid #b9d3b5;border-radius:6px}
+.checkin-result h2{font:600 25px 'Space Grotesk';margin:0 0 10px}
+.checkin-result p{margin:6px 0;color:#4a6649}
+.ticket-qr{display:grid;place-items:center;min-height:180px;margin:18px 0;background:#fff}
+.ticket-qr img{display:block;max-width:100%;height:auto}
+.ticket-code{font-size:11px;word-break:break-all}
+.ticket-code code{display:block;margin-top:10px;color:#666;white-space:pre-wrap}
+.ticket-code button{margin-top:10px}
+@media(max-width:600px){.scanner-actions button{flex:1}}
+.staff-assignment,.organizer-tickets{border-top:1px solid #eee;margin-top:20px;padding-top:18px}.staff-assignment h3,.organizer-tickets h3{font:600 17px 'Space Grotesk';margin:0 0 12px}.staff-assignment>div{display:flex;gap:8px}.staff-assignment select{min-width:0;flex:1;border:1px solid #e1ded7;border-radius:4px;padding:10px;background:#fff;font:inherit}.staff-assignment button,.organizer-tickets button{border:0;background:#20242b;color:#fff;border-radius:4px;padding:10px 13px;cursor:pointer;font:600 12px 'DM Sans'}.staff-assignment button:disabled{opacity:.5;cursor:not-allowed}.organizer-tickets h3 span{float:right;color:#f26d57}.attendee-ticket{display:grid;gap:3px;padding:12px 0;border-top:1px solid #eee;font-size:12px}.attendee-ticket span,.attendee-ticket small{color:#777}.organizer-event{min-width:0}
