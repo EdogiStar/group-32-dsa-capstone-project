@@ -1,0 +1,27 @@
+.organizer-form {
+  align-items: center;
+}
+
+@media (max-width: 900px) {
+  .organizer-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .organizer-form .primary-button {
+    width: 100%;
+  }
+}
+
+@media (max-width: 600px) {
+  .organizer-form {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    padding: 14px;
+  }
+
+  .organizer-form input,
+  .organizer-form .primary-button {
+    width: 100%;
+    min-height: 46px;
+  }
+}
