@@ -40,6 +40,21 @@ function sendError(response, status, code, message) {
 
 const STATUS_BY_ERROR = { VALIDATION: 400, BAD_JSON: 400, UNAUTHENTICATED: 401, UNAUTHORIZED: 401, EMAIL_TAKEN: 409, INVALID_CREDENTIALS: 401, FORBIDDEN: 403, NOT_FOUND: 404, PAYMENT_DECLINED: 402, REFUND_FAILED: 502, SOLD_OUT: 409, NOT_SOLD_OUT: 409, ALREADY_ON_WAITLIST: 409, OFFER_EXPIRED: 410, BOOKING_EXPIRED: 410, EVENT_STARTED: 409, INVALID_STATE: 409, INVALID_TRANSITION: 409, INVALID_TICKET: 400, BOOKING_NOT_ELIGIBLE: 409, WRONG_EVENT: 409, DUPLICATE_SCAN: 409, RATE_LIMITED: 429 };
 
+const allowedCorsOrigins = new Set([
+  'https://ticketly-nu.vercel.app',
+  ...(process.env.FRONTEND_ORIGIN ? [process.env.FRONTEND_ORIGIN.replace(/\/$/, '')] : []),
+]);
+
+function applyCorsHeaders(request, response) {
+  const origin = request.headers?.origin?.replace(/\/$/, '');
+  if (!origin || !allowedCorsOrigins.has(origin)) return false;
+  response.setHeader('access-control-allow-origin', origin);
+  response.setHeader('vary', 'Origin');
+  response.setHeader('access-control-allow-methods', 'GET, POST, OPTIONS');
+  response.setHeader('access-control-allow-headers', 'Authorization, Content-Type');
+  return true;
+}
+
 async function readJson(request) {
   if (request.method === 'GET' || request.method === 'HEAD') return;
   const chunks = [];
@@ -93,6 +108,18 @@ export function createApp({ publicDir = path.resolve(path.dirname(fileURLToPath(
   router.get('/api/organizer/events', async (request, response) => {
     const user = requireRole(request, 'organizer');
     sendJson(response, 200, await events.listOrganizerEvents(user.id));
+  });
+  router.get('/api/organizer/bookings', async (request, response) => {
+    const user = requireRole(request, 'organizer');
+    sendJson(response, 200, await repository.listBookingsForOwner(user.id));
+  });
+  router.get('/api/users', async (request, response) => {
+    requireRole(request, 'organizer');
+    const query = new URL(request.url, 'http://localhost').searchParams;
+    if ((query.get('role') ?? 'staff') !== 'staff') {
+      throw new DomainError('VALIDATION', 'Only staff users can be listed');
+    }
+    sendJson(response, 200, await repository.listUsersByRole('staff'));
   });
   router.get('/api/events/:id', async (request, response) => sendJson(response, 200, await events.getEvent(request.params.id)));
   router.get('/api/events', async (request, response) => {
@@ -165,6 +192,12 @@ export function createApp({ publicDir = path.resolve(path.dirname(fileURLToPath(
 
   const app = async function app(request, response) {
     applySecurityHeaders(response);
+    const corsAllowed = applyCorsHeaders(request, response);
+    if (request.method === 'OPTIONS') {
+      response.writeHead(corsAllowed ? 204 : 403);
+      response.end();
+      return;
+    }
     try {
       const pathname = new URL(request.url, 'http://localhost').pathname;
       const ip = request.socket?.remoteAddress ?? 'unknown';

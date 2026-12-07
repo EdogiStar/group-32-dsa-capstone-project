@@ -26,6 +26,12 @@ export class MemoryRepository {
     const user = [...this.#users.values()].find((saved) => saved.email === email);
     return user ? { ...user } : null;
   }
+  async listUsersByRole(role) {
+    return [...this.#users.values()]
+      .filter((user) => user.role === role)
+      .sort((a, b) => a.email.localeCompare(b.email))
+      .map(({ id, email, role: userRole }) => ({ id, email, role: userRole }));
+  }
 
   async getEvent(id) { const event = this.#events.get(id); return event ? { ...event } : null; }
   async updateEvent(id, changes) {
@@ -75,6 +81,22 @@ export class MemoryRepository {
       const tier = this.#tiers.get(booking.tierId);
       const event = tier ? this.#events.get(tier.eventId) : null;
       return { ...booking, tierName: tier?.name, eventTitle: event?.title };
+    });
+  }
+  async listBookingsForOwner(ownerId) {
+    return [...this.#bookings.values()].flatMap((booking) => {
+      const tier = this.#tiers.get(booking.tierId);
+      const event = tier ? this.#events.get(tier.eventId) : null;
+      const attendee = this.#users.get(booking.userId);
+      if (!tier || !event || event.ownerId !== ownerId) return [];
+      const { userId: _userId, ...publicBooking } = booking;
+      return [{
+        ...publicBooking,
+        attendeeEmail: attendee?.email,
+        tierName: tier.name,
+        eventId: event.id,
+        eventTitle: event.title,
+      }];
     });
   }
 

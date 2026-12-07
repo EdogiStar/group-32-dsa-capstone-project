@@ -1,11 +1,13 @@
 import { getSession } from './session'
 
+const API_BASE_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
+
 async function request(path, { method = 'GET', body } = {}) {
   const headers = {}
   const session = getSession()
   if (session?.token) headers.Authorization = `Bearer ${session.token}`
   if (body !== undefined) headers['content-type'] = 'application/json'
-  const response = await fetch(path, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) })
+  const response = await fetch(`${API_BASE_URL}${path}`, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) })
   const result = response.status === 204 ? null : await response.json().catch(() => null)
   if (!response.ok) {
     const error = new Error(result?.error?.message || 'Request failed')

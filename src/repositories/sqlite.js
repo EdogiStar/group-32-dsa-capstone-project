@@ -75,6 +75,12 @@ export class SqliteRepository {
     return rowToUser(this.database.prepare('SELECT * FROM users WHERE email = ?').get(email));
   }
 
+  async listUsersByRole(role) {
+    return this.database.prepare(
+      'SELECT id, email, role FROM users WHERE role = ? ORDER BY email'
+    ).all(role).map((user) => ({ id: user.id, email: user.email, role: user.role }));
+  }
+
   async createEvent(event) {
     const saved = { ...event, id: event.id ?? randomUUID() };
     this.database.prepare(
@@ -159,6 +165,29 @@ export class SqliteRepository {
       tierName: row.tier_name,
       eventTitle: row.event_title,
     }));
+  }
+
+  async listBookingsForOwner(ownerId) {
+    return this.database.prepare(
+      `SELECT bookings.*, users.email AS attendee_email,
+        ticket_tiers.name AS tier_name, ticket_tiers.event_id,
+        events.title AS event_title
+       FROM bookings
+       JOIN users ON users.id = bookings.user_id
+       JOIN ticket_tiers ON ticket_tiers.id = bookings.tier_id
+       JOIN events ON events.id = ticket_tiers.event_id
+       WHERE events.owner_id = ?
+       ORDER BY bookings.rowid DESC`
+    ).all(ownerId).map((row) => {
+      const { userId: _userId, ...booking } = rowToBooking(row);
+      return {
+        ...booking,
+        attendeeEmail: row.attendee_email,
+        tierName: row.tier_name,
+        eventId: row.event_id,
+        eventTitle: row.event_title,
+      };
+    });
   }
 
   async listExpiredPending(cutoff) {
