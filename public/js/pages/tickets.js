@@ -1,3 +1,4 @@
+import { renderQRCode } from '../qr.js';
 import { acceptWaitlistOffer, cancelBooking, getMyBookings, getRefundPreview, getWaitlistOffers } from '../api.js';
 import { clearSession, requireSession } from '../session.js';
 import { el, formatPrice } from '../ui.js';
@@ -39,6 +40,15 @@ function renderBooking(booking) {
     el('p', { className: 'price', textContent: formatPrice(booking.amountCents) }),
     el('p', { textContent: `Status: ${booking.status}` }),
   ]);
+  if (booking.status === 'paid' && booking.ticketToken) {
+    const qr = el('div', { className: 'ticket-qr' });
+    renderQRCode(qr, booking.ticketToken);
+    const code = el('details', {}, [
+      el('summary', { textContent: 'Show ticket code (manual check-in)' }),
+      el('code', { textContent: booking.ticketToken }),
+    ]);
+    card.append(qr, code);
+  }
   if (booking.status === 'pending' || booking.status === 'paid') {
     const button = el('button', { type: 'button', onClick: async () => {
       button.disabled = true;

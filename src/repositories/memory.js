@@ -4,6 +4,7 @@ export class MemoryRepository {
   #bookings = new Map();
   #users = new Map();
   #waitlist = new Map();
+  #staffAssignments = new Set();
   #nextId = 1;
 
   #id(prefix) { return `${prefix}-${this.#nextId++}`; }
@@ -76,6 +77,30 @@ export class MemoryRepository {
       return { ...booking, tierName: tier?.name, eventTitle: event?.title };
     });
   }
+
+  async assignStaffToEvent(staffId, eventId) {
+    const key = `${staffId}:${eventId}`;
+    const existed = this.#staffAssignments.has(key);
+    this.#staffAssignments.add(key);
+    return !existed;
+  }
+  async isStaffAssignedToEvent(staffId, eventId) {
+    return this.#staffAssignments.has(`${staffId}:${eventId}`);
+  }
+  async listStaffEvents(staffId) {
+    return [...this.#events.values()]
+      .filter((event) => this.#staffAssignments.has(`${staffId}:${event.id}`))
+      .map((event) => ({ ...event }));
+  }
+  async checkInBooking(reference, eventId, checkedInAt) {
+    const booking = this.#bookings.get(reference);
+    if (!booking || booking.status !== 'paid' || booking.checkedInAt) return false;
+    const tier = this.#tiers.get(booking.tierId);
+    if (!tier || tier.eventId !== eventId) return false;
+    booking.checkedInAt = checkedInAt;
+    return true;
+  }
+
   async updateBooking(reference, changes) {
     const booking = this.#bookings.get(reference);
     if (!booking) return null;

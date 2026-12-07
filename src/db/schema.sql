@@ -45,6 +45,7 @@ CREATE TABLE IF NOT EXISTS bookings (
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   expired_at TEXT,
   refund_amount_cents INTEGER NOT NULL DEFAULT 0 CHECK (refund_amount_cents >= 0),
+  checked_in_at TEXT,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
   FOREIGN KEY (tier_id) REFERENCES ticket_tiers(id) ON DELETE CASCADE
 );
@@ -68,3 +69,12 @@ CREATE TABLE IF NOT EXISTS waitlist_entries (
 CREATE UNIQUE INDEX IF NOT EXISTS one_active_waitlist_entry_per_user_tier
   ON waitlist_entries (user_id, tier_id)
   WHERE status IN ('waiting', 'offered');
+
+CREATE TABLE IF NOT EXISTS staff_event_assignments (
+  staff_id TEXT NOT NULL,
+  event_id TEXT NOT NULL,
+  assigned_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (staff_id, event_id),
+  FOREIGN KEY (staff_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE
+);
