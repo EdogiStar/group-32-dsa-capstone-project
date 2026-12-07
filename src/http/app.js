@@ -16,6 +16,10 @@ import { createSeatService } from '../services/seatService.js';
 import { createWaitlistService } from '../services/waitlistService.js';
 import { registerWaitlistRoutes } from '../routes/waitlist.js';
 import { createMaintenanceJob } from '../jobs/maintenance.js';
+import { createTicketToken } from '../lib/ticketToken.js';
+import { createRateLimiter } from '../lib/rateLimit.js';
+import { applySecurityHeaders } from './securityHeaders.js';
+import { createCheckinService } from '../services/checkinService.js';
 
 const MIME_TYPES = {
   '.css': 'text/css; charset=utf-8',
@@ -34,7 +38,7 @@ function sendError(response, status, code, message) {
   sendJson(response, status, { error: { code, message } });
 }
 
-const STATUS_BY_ERROR = { VALIDATION: 400, BAD_JSON: 400, UNAUTHENTICATED: 401, UNAUTHORIZED: 401, EMAIL_TAKEN: 409, INVALID_CREDENTIALS: 401, FORBIDDEN: 403, NOT_FOUND: 404, PAYMENT_DECLINED: 402, REFUND_FAILED: 502, SOLD_OUT: 409, NOT_SOLD_OUT: 409, ALREADY_ON_WAITLIST: 409, OFFER_EXPIRED: 410, BOOKING_EXPIRED: 410, EVENT_STARTED: 409, INVALID_STATE: 409, INVALID_TRANSITION: 409 };
+const STATUS_BY_ERROR = { VALIDATION: 400, BAD_JSON: 400, UNAUTHENTICATED: 401, UNAUTHORIZED: 401, EMAIL_TAKEN: 409, INVALID_CREDENTIALS: 401, FORBIDDEN: 403, NOT_FOUND: 404, PAYMENT_DECLINED: 402, REFUND_FAILED: 502, SOLD_OUT: 409, NOT_SOLD_OUT: 409, ALREADY_ON_WAITLIST: 409, OFFER_EXPIRED: 410, BOOKING_EXPIRED: 410, EVENT_STARTED: 409, INVALID_STATE: 409, INVALID_TRANSITION: 409, INVALID_TICKET: 400, BOOKING_NOT_ELIGIBLE: 409, WRONG_EVENT: 409, DUPLICATE_SCAN: 409, RATE_LIMITED: 429 };
 
 async function readJson(request) {
   if (request.method === 'GET' || request.method === 'HEAD') return;
@@ -65,6 +69,12 @@ export function createApp({ publicDir = path.resolve(path.dirname(fileURLToPath(
   const seats = createSeatService(repository, waitlist.offerFreedSeats);
   const bookings = createBookingService(repository, paymentGateway, { clock, seatService: seats, holdTimeMs });
   const maintenance = createMaintenanceJob({ bookingService: bookings, waitlistService: waitlist, clock, holdTimeMs });
+  const checkin = createCheckinService(repository, { clock: () => {
+    const value = clock.now();
+    return value instanceof Date ? value : new Date(value);
+  } });
+  const loginLimiter = createRateLimiter({ limit: 10, windowMs: 60_000 });
+  const checkinLimiter = createRateLimiter({ limit: 15, windowMs: 60_000 });
   const auth = createAuthService(repository);
   registerAuthRoutes(router, auth);
   router.get('/health', (_request, response) => sendJson(response, 200, { status: 'ok' }));
@@ -93,7 +103,14 @@ export function createApp({ publicDir = path.resolve(path.dirname(fileURLToPath(
   });
   router.get('/api/bookings', async (request, response) => {
     const user = requireRole(request, 'attendee');
-    sendJson(response, 200, await bookings.listBookings(user.id));
+    const ownedBookings = await bookings.listBookings(user.id);
+    const result = ownedBookings.map((booking) => ({
+      ...booking,
+      ...(booking.status === 'paid' && !booking.checkedInAt
+        ? { ticketToken: createTicketToken(booking.reference) }
+        : {}),
+    }));
+    sendJson(response, 200, result);
   });
   router.get('/api/bookings/:reference', async (request, response) => {
     const user = requireRole(request, 'attendee');
@@ -117,10 +134,49 @@ export function createApp({ publicDir = path.resolve(path.dirname(fileURLToPath(
   });
   registerWaitlistRoutes(router, waitlist);
 
+  router.post('/api/events/:id/staff/:staffId', async (request, response) => {
+    const organizer = requireRole(request, 'organizer');
+    const event = await repository.getEvent(request.params.id);
+    if (!event || event.ownerId !== organizer.id) {
+      throw new DomainError('NOT_FOUND', 'Event not found');
+    }
+    const staff = await repository.getUser(request.params.staffId);
+    if (!staff || staff.role !== 'staff') {
+      throw new DomainError('VALIDATION', 'The selected user is not a staff account');
+    }
+    await repository.assignStaffToEvent(staff.id, event.id);
+    sendJson(response, 200, { assigned: true, staffId: staff.id, eventId: event.id });
+  });
+
+  router.get('/api/staff/events', async (request, response) => {
+    const staff = requireRole(request, 'staff');
+    sendJson(response, 200, await repository.listStaffEvents(staff.id));
+  });
+
+  router.post('/api/checkin', async (request, response) => {
+    const staff = requireRole(request, 'staff');
+    const result = await checkin.checkIn({
+      token: request.body?.token,
+      eventId: request.body?.eventId,
+      staffId: staff.id,
+    });
+    sendJson(response, 200, result);
+  });
+
   const app = async function app(request, response) {
+    applySecurityHeaders(response);
     try {
-      await readJson(request);
       const pathname = new URL(request.url, 'http://localhost').pathname;
+      const ip = request.socket?.remoteAddress ?? 'unknown';
+      if ((pathname === '/api/auth/login' || pathname === '/api/auth/signup') && !loginLimiter(ip)) {
+        sendError(response, 429, 'RATE_LIMITED', 'Too many login or signup attempts. Try again shortly.');
+        return;
+      }
+      if (pathname === '/api/checkin' && !checkinLimiter(ip)) {
+        sendError(response, 429, 'RATE_LIMITED', 'Too many check-in attempts. Try again shortly.');
+        return;
+      }
+      await readJson(request);
       if (await router.handle(request, response)) return;
 
       if (pathname.startsWith('/api/')) {

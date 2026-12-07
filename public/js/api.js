@@ -99,3 +99,11 @@ export async function publishEvent(eventId) {
 export function isValidCardNumber(cardNumber) {
   return /^\d{11,16}$/.test(String(cardNumber ?? '').replace(/[\s-]/g, ''));
 }
+
+export async function listStaffEvents() {
+  return request('/api/staff/events');
+}
+
+export async function checkInTicket(token, eventId) {
+  return request('/api/checkin', { method: 'POST', body: { token, eventId } });
+}

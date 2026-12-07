@@ -26,6 +26,7 @@ function rowToBooking(row) {
     createdAt: row.created_at ?? undefined,
     expiredAt: row.expired_at ?? undefined,
     refundAmountCents: row.refund_amount_cents ?? 0,
+    checkedInAt: row.checked_in_at ?? undefined,
   };
 }
 
@@ -290,6 +291,40 @@ export class SqliteRepository {
       this.database.exec('ROLLBACK');
       throw error;
     }
+  }
+
+
+  async assignStaffToEvent(staffId, eventId) {
+    const result = this.database.prepare(
+      'INSERT OR IGNORE INTO staff_event_assignments (staff_id, event_id) VALUES (?, ?)'
+    ).run(staffId, eventId);
+    return result.changes === 1;
+  }
+
+  async isStaffAssignedToEvent(staffId, eventId) {
+    return Boolean(this.database.prepare(
+      'SELECT 1 FROM staff_event_assignments WHERE staff_id = ? AND event_id = ?'
+    ).get(staffId, eventId));
+  }
+
+  async listStaffEvents(staffId) {
+    return this.database.prepare(
+      'SELECT events.* FROM events JOIN staff_event_assignments a ON a.event_id = events.id WHERE a.staff_id = ? ORDER BY events.starts_at'
+    ).all(staffId).map(rowToEvent);
+  }
+
+  async checkInBooking(reference, eventId, checkedInAt) {
+    // One conditional UPDATE is the concurrency guard: only one scan can change
+    // checked_in_at from NULL while the booking is paid and belongs to this event.
+    const result = this.database.prepare(`
+      UPDATE bookings
+      SET checked_in_at = ?
+      WHERE reference = ?
+        AND status = 'paid'
+        AND checked_in_at IS NULL
+        AND tier_id IN (SELECT id FROM ticket_tiers WHERE event_id = ?)
+    `).run(checkedInAt, reference, eventId);
+    return result.changes === 1;
   }
 
   async updateBooking(reference, changes) {

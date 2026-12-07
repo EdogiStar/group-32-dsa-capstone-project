@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { createApp } from './http/app.js';
+
 import dotenv from 'dotenv';
 import { config } from './config.js';
 
