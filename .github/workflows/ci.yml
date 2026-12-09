@@ -22,5 +22,5 @@ jobs:
       - name: Run automated tests
         run: npm test
         env:
-          AUTH_TOKEN_SECRET: 
-          TICKET_TOKEN_SECRET: 
+          AUTH_TOKEN_SECRET: test-secret-key-for-ci-1234567890abcdef
+          NODE_ENV: test
